@@ -11,7 +11,8 @@ commands a program can run is enumerable and gated, not scattered.
 ## Install
 
 ```sh
-npm install @bounded-systems/proc @bounded-systems/env @bounded-systems/policy zod
+npx jsr add @bounded-systems/proc @bounded-systems/env @bounded-systems/policy
+npm install zod
 ```
 
 `zod` is a peer dependency (`^3.25 || ^4`).
@@ -21,15 +22,14 @@ npm install @bounded-systems/proc @bounded-systems/env @bounded-systems/policy z
 ```ts
 import {
   defaultRunner,
-  runCaptured,
   type CommandRunner,
   type CommandResult,
   type RunOptions,
 } from "@bounded-systems/proc";
 
 // Depend on the runner port; default to the real one.
-async function gitStatus(run: CommandRunner = defaultRunner) {
-  const res: CommandResult = await runCaptured(run, "git", ["status", "--porcelain"]);
+function gitStatus(run: CommandRunner = defaultRunner) {
+  const res: CommandResult = run(["git", "status", "--porcelain"]);
   return res.stdout;
 }
 ```
