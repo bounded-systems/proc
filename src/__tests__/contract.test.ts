@@ -35,6 +35,12 @@ describe("@bounded-systems/proc contract — localProcExecutor", () => {
     expect(r.status).not.toBe(0);
   });
 
+  test("a failed start (missing binary) in pipe mode is a non-zero status", async () => {
+    const r = await exec.exec({ command: "prx-definitely-not-a-real-binary-xyz", args: [] });
+    expect(r.status).not.toBe(0);
+    expect(r.stdout).toBe("");
+  });
+
   test("procRequestSchema rejects an empty command (the validatable boundary)", () => {
     expect(() => procRequestSchema.parse({ command: "", args: [] })).toThrow();
   });
