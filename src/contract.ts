@@ -103,7 +103,8 @@ export function localProcExecutor(): ProcExecutor {
         ...(req.timeoutMs ? { timeout: req.timeoutMs } : {}),
       });
       return {
-        status: statusOf(captured.status, captured.signal),
+        // A failed start (spawn error) is status 1, as in the inherit path.
+        status: captured.error ? 1 : statusOf(captured.status, captured.signal),
         stdout: captured.stdout,
         stderr: captured.stderr,
         signal: captured.signal,
