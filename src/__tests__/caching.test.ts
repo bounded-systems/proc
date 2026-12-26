@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import {
   cachingProcExecutor,
+  localProcExecutor,
   policyCacheable,
   type ProcExecutor,
   type ProcRequest,
@@ -77,5 +78,24 @@ describe("cachingProcExecutor", () => {
     await exec.exec({ command: "git", args: ["rev-parse", "HEAD"], cwd: "/a" });
     await exec.exec({ command: "git", args: ["rev-parse", "HEAD"], cwd: "/b" });
     expect(inner.calls()).toBe(2);
+  });
+
+  test("a failed start through the local executor is not cached (it re-runs)", async () => {
+    const local = localProcExecutor();
+    let n = 0;
+    const exec = cachingProcExecutor(
+      {
+        exec: (req) => {
+          n += 1;
+          return local.exec(req);
+        },
+      },
+      { isCacheable: () => true },
+    );
+    const req: ProcRequest = { command: "prx-definitely-not-a-real-binary-xyz", args: [] };
+    const a = await exec.exec(req);
+    await exec.exec(req);
+    expect(a.status).not.toBe(0);
+    expect(n).toBe(2);
   });
 });
