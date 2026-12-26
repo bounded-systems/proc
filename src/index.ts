@@ -127,6 +127,7 @@ export const runCaptured: CommandRunner = (cmd, options = {}) => {
   const result = spawnCapture(cmd, {
     cwd: options.cwd,
     env: options.env,
+    timeout: options.timeout,
   });
 
   if (result.error) {
@@ -136,7 +137,7 @@ export const runCaptured: CommandRunner = (cmd, options = {}) => {
   const commandResult: CommandResult = {
     stdout: result.stdout ?? "",
     stderr: result.stderr ?? "",
-    status: result.status ?? 0,
+    status: result.status ?? signalExitStatus(result.signal),
   };
 
   if (options.check !== false && commandResult.status !== 0) {
