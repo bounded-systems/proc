@@ -4,9 +4,9 @@ The one allowed subprocess spawn point — every external-tool invocation routes
 through this capability.
 
 Nothing in prx calls `node:child_process` directly. They go through a
-`CommandRunner`, so spawning is policy-checked (via `@bounded-systems/policy`),
-capturable, and substitutable in tests. The result is that the set of external
-commands a program can run is enumerable and gated, not scattered.
+`CommandRunner`, so spawning is capturable and substitutable in tests, and
+happens in one place. `@bounded-systems/policy` decides only which results may
+be cached; it does not decide which commands may run.
 
 ## Install
 
@@ -37,7 +37,7 @@ function gitStatus(run: CommandRunner = defaultRunner) {
 ## Design
 
 - **Single spawn point.** All subprocess execution flows through a
-  `CommandRunner`, so it can be policy-gated and mocked. `node:child_process`
+  `CommandRunner`, so it can be mocked. `node:child_process`
   lives here and nowhere else.
 - **Policy-aware.** Cacheability and read-only classification derive from
   `@bounded-systems/policy`. An extractability test enforces that `env` and
