@@ -125,6 +125,30 @@ describe("streamCapture: real subprocess (GH-2014)", () => {
     expect(chunks.join("")).toBe("warn tail");
   });
 
+  test("a multi-byte character split across chunks is decoded whole", async () => {
+    const outChunks: string[] = [];
+    const errChunks: string[] = [];
+    // "é" is 0xC3 0xA9; write each byte separately, apart in time, so they
+    // arrive as separate chunks.
+    const result = await streamCapture(
+      [
+        "bun",
+        "-e",
+        "process.stdout.write(Buffer.from([0xc3])); process.stderr.write(Buffer.from([0xc3])); setTimeout(() => { process.stdout.write(Buffer.from([0xa9])); process.stderr.write(Buffer.from([0xa9])); }, 100)",
+      ],
+      {
+        env: process.env as Record<string, string>,
+        onStdout: (chunk) => outChunks.push(chunk),
+        onStderr: (chunk) => errChunks.push(chunk),
+      },
+    );
+    expect(result.status).toBe(0);
+    expect(result.stdout).toBe("é");
+    expect(result.stderr).toBe("é");
+    expect(outChunks.join("")).toBe("é");
+    expect(errChunks.join("")).toBe("é");
+  });
+
   test("non-zero exit surfaces status without throwing", async () => {
     const result = await streamCapture(["bun", "-e", "process.exit(7)"], {
       env: process.env as Record<string, string>,
