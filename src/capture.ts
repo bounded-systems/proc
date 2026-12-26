@@ -126,8 +126,9 @@ export type StreamCaptureOptions = SpawnCaptureOptions & {
   /** Serializable stdin written to the child then closed (no live stream). */
   stdin?: string | undefined;
   /**
-   * Called once per stdout chunk while the child runs. Strings are decoded
-   * as UTF-8 from the chunk's bytes.
+   * Called once per stdout chunk while the child runs. Text is decoded as
+   * UTF-8 across chunk boundaries, so a chunk holding only part of a character
+   * gives an empty string, and the rest arrives with the next chunk.
    */
   onStdout?: (chunk: string) => void;
   /** Called once per stderr chunk while the child runs. */
@@ -154,10 +155,32 @@ export function streamCapture(
     const outPath = path.join(dir, "out");
     const fd = fs.openSync(outPath, "w");
     let stderrBuf = "";
+    // Streaming decoders carry a multi-byte character split across chunks to
+    // the next chunk. ignoreBOM keeps a leading BOM, as Buffer#toString did.
+    const stdoutDecoder = new TextDecoder("utf-8", { ignoreBOM: true });
+    const stderrDecoder = new TextDecoder("utf-8", { ignoreBOM: true });
     let settled = false;
     const finish = (status: number | null, signal: NodeJS.Signals | null, error?: Error): void => {
       if (settled) return;
       settled = true;
+      // A call with no arguments flushes any held bytes.
+      const stdoutTail = stdoutDecoder.decode();
+      if (stdoutTail) {
+        try {
+          options.onStdout?.(stdoutTail);
+        } catch {
+          /* sink errors must not interrupt capture */
+        }
+      }
+      const stderrTail = stderrDecoder.decode();
+      if (stderrTail) {
+        stderrBuf += stderrTail;
+        try {
+          options.onStderr?.(stderrTail);
+        } catch {
+          /* sink errors must not interrupt capture */
+        }
+      }
       try {
         fs.closeSync(fd);
       } catch {
@@ -215,9 +238,10 @@ export function streamCapture(
     }
 
     child.stdout?.on("data", (chunk: Buffer) => {
-      const text = chunk.toString("utf8");
+      const text = stdoutDecoder.decode(chunk, { stream: true });
       try {
-        fs.writeSync(fd, text);
+        // Raw bytes to the file; it is decoded whole in finish().
+        fs.writeSync(fd, chunk);
       } catch {
         /* keep streaming; the temp file may be closed under signal teardown */
       }
@@ -228,7 +252,7 @@ export function streamCapture(
       }
     });
     child.stderr?.on("data", (chunk: Buffer) => {
-      const text = chunk.toString("utf8");
+      const text = stderrDecoder.decode(chunk, { stream: true });
       stderrBuf += text;
       try {
         options.onStderr?.(text);
